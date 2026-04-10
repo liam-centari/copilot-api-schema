@@ -1,0 +1,248 @@
+openapi: 3.0.0
+info:
+  title: Centari Export API
+  description: >
+    Exports matter and datapoint data from the Centari platform.
+    Use this API to retrieve structured datapoints extracted from legal documents
+    across one or more matters or an entire workspace.
+  version: 1.1.1
+  contact:
+    name: Centari Support
+    url: https://www.centari.com/contact
+
+servers:
+  - url: https://centari-demo.centari.com/api/v1
+    description: Centari Demo Server
+
+security:
+  - ApiKeyAuth: []
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: >
+        API key authentication. Pass your API key directly as the value of the
+        Authorization header (no "Bearer" prefix required).
+
+  schemas:
+    Datapoint:
+      type: object
+      description: A single extracted datapoint from a matter document.
+      properties:
+        name:
+          type: string
+          description: The name/label of the datapoint field.
+          example: primary_borrower
+        value:
+          type: string
+          description: The extracted value for this datapoint field.
+          example: Advantage Sales & Marketing Inc.
+        matterId:
+          type: string
+          format: uuid
+          description: The UUID of the matter this datapoint belongs to.
+          example: 550e8400-e29b-41d4-a716-446655440000
+
+    MatterSummary:
+      type: object
+      description: Summary metadata for a matter.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The Centari-assigned UUID for the matter.
+          example: 550e8400-e29b-41d4-a716-446655440000
+        name:
+          type: string
+          description: The human-readable name of the matter.
+          example: Smith v. Jones Case
+        matterNumber:
+          type: string
+          description: The client-assigned matter number.
+          example: MAT-2023-001
+        matterType:
+          type: string
+          description: The matter type code (e.g. CREDIT_AGREEMENT_CENTARI_NEW).
+          example: CREDIT_AGREEMENT_CENTARI_NEW
+        workspaceId:
+          type: string
+          format: uuid
+          description: The UUID of the workspace this matter belongs to.
+          example: 550e8400-e29b-41d4-a716-446655440000
+        centariId:
+          type: string
+          format: uuid
+          description: An alternate Centari internal identifier for the matter.
+          example: 550e8400-e29b-41d4-a716-446655440111
+
+    ExportResult:
+      type: object
+      description: Export data for a single matter, including its metadata and all extracted datapoints.
+      properties:
+        matter:
+          $ref: '#/components/schemas/MatterSummary'
+        datapoints:
+          type: array
+          description: >
+            All datapoints extracted from this matter's documents.
+            The set of datapoint names depends on the matter type — different matter
+            types have different datapoint schemas.
+          items:
+            $ref: '#/components/schemas/Datapoint'
+
+    ExportResponse:
+      type: array
+      description: >
+        List of export results, one entry per matter. Each entry contains the
+        matter metadata and all associated extracted datapoints.
+      items:
+        $ref: '#/components/schemas/ExportResult'
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Short error description.
+        message:
+          type: string
+          description: Detailed error message.
+        status:
+          type: integer
+          description: HTTP status code.
+
+paths:
+  /export:
+    get:
+      operationId: exportData
+      summary: Export matters and datapoints
+      description: >
+        Returns all matters and their extracted datapoints matching the given filter.
+        Provide exactly one of: `matterIds`, `clientMatterNumbers`, or `workspace`.
+
+        Datapoints are the structured fields extracted by Centari's AI from uploaded
+        legal documents — for example, borrower name, facility amount, governing law,
+        maturity date, and hundreds of other credit agreement or lease terms depending
+        on the matter type.
+
+        Use this to answer questions like:
+        - "What are the key terms in matter X?"
+        - "Show me all matters in workspace Y"
+        - "What is the total facility amount for CLT-2023-001?"
+        - "Which matters have a term loan?"
+      tags:
+        - Export
+      parameters:
+        - name: matterIds
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: >
+            One or more Centari matter UUIDs to export. Provide either this,
+            `clientMatterNumbers`, or `workspace` — not multiple.
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+              example: 550e8400-e29b-41d4-a716-446655440111
+          example:
+            - 550e8400-e29b-41d4-a716-446655440111
+            - 550e8400-e29b-41d4-a716-446655440222
+
+        - name: clientMatterNumbers
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: >
+            One or more client-assigned matter numbers to export. Provide either this,
+            `matterIds`, or `workspace` — not multiple.
+          schema:
+            type: array
+            items:
+              type: string
+              example: CLT-2023-001
+          example:
+            - CLT-2023-001
+            - CLT-2023-002
+
+        - name: workspace
+          in: query
+          required: false
+          description: >
+            A workspace UUID. Exports all matters in the specified workspace.
+            Provide either this, `matterIds`, or `clientMatterNumbers` — not multiple.
+          schema:
+            type: string
+            format: uuid
+            example: 550e8400-e29b-41d4-a716-446655440000
+
+      responses:
+        '200':
+          description: Successful export. Returns an array of matters with their datapoints.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportResponse'
+              example:
+                - matter:
+                    id: 550e8400-e29b-41d4-a716-446655440000
+                    name: First Lien Credit Agreement
+                    matterNumber: MAT-2023-001
+                    matterType: CREDIT_AGREEMENT_CENTARI_NEW
+                    workspaceId: 550e8400-e29b-41d4-a716-446655440000
+                    centariId: 550e8400-e29b-41d4-a716-446655440111
+                  datapoints:
+                    - name: primary_borrower
+                      value: Advantage Sales & Marketing Inc.
+                      matterId: 550e8400-e29b-41d4-a716-446655440000
+                    - name: total_facilities_amount
+                      value: $2,500,000,000
+                      matterId: 550e8400-e29b-41d4-a716-446655440000
+                    - name: governing_law_jurisdiction
+                      value: New York law
+                      matterId: 550e8400-e29b-41d4-a716-446655440000
+                    - name: term_loan_maturity_date
+                      value: 84 months
+                      matterId: 550e8400-e29b-41d4-a716-446655440000
+        '400':
+          description: Bad request — missing or invalid parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Missing or invalid parameters
+        '401':
+          description: Unauthorized — missing or invalid API key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Unauthorized
+                message: Missing or invalid authentication token
+                status: 401
+        '403':
+          description: Forbidden — the API key does not have access to this resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Forbidden
+                message: You don't have permission to access this resource
+                status: 403
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: An internal error occurred
