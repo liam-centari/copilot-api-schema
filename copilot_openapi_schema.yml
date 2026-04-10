@@ -1,0 +1,90 @@
+openapi: 3.0.1
+info:
+  title: Centari Export API
+  version: 1.0.0
+
+servers:
+  - url: https://centari-demo.centari.com/api/v1
+
+paths:
+  /export:
+    get:
+      operationId: exportMatters
+      summary: Retrieve exported matter data
+      description: >
+        Retrieves exported data for matters, including structured datapoints and matter metadata.
+        Use this when a user asks for matter details, extracted fields, lease information,
+        or client/matter data exports.
+
+      parameters:
+        - name: clientId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter results by client ID
+
+        - name: matterId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter results by matter ID
+
+        - name: workspace
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter results by workspace
+
+      responses:
+        '200':
+          description: Successful response containing matter exports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    matter:
+                      type: object
+                      description: Metadata about the matter
+                      properties:
+                        centariId:
+                          type: string
+                        matterId:
+                          type: string
+                        matterNumber:
+                          type: string
+                        name:
+                          type: string
+                        matterType:
+                          type: string
+                        reviewStatus:
+                          type: string
+                          description: Status of the matter review (e.g. PENDING, FINALIZED)
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                        workspaceId:
+                          type: string
+
+                    datapoints:
+                      type: array
+                      description: Extracted structured fields for the matter
+                      items:
+                        type: object
+                        properties:
+                          matterId:
+                            type: string
+                          name:
+                            type: string
+                            description: Name of the datapoint (e.g. lease_amount, move_in_date)
+                          value:
+                            type: string
+                            description: Extracted value for the datapoint
